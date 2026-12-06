@@ -2,13 +2,12 @@
 /**
  * Plugin Name:       Checkout Canary for WooCommerce
  * Plugin URI:        https://eosite.com/open-source/
- * Description:       Prevents silent WooCommerce revenue loss after plugin or theme updates. Automatically runs post-upgrade health probes on Storefront, Cart, Checkout, Store API /wc/store/v1/cart, active payment gateways, and debug.log fatals-alerting Store Admins via Email & Slack/Discord webhooks on regression. HPOS & Blocks compatible.
- * Version:           1.0.1
- * Requires at least: 6.0
- * Tested up to:      6.7
+ * Description:       Visual post-update WooCommerce revenue guardian: runs synthetic multi-vector probes on Storefront, Cart, Checkout, Store API /wc/store/v1/cart, active payment gateways & debug.log fatals right after plugin/theme updates, featuring uptime timeline dots, latency ms bars & instant Slack/Discord/Email alerts.
+ * Version:           2.0.0
+ * Requires at least: 6.2
  * Requires PHP:      7.4
  * WC requires at least: 7.0
- * WC tested up to:   9.5
+ * WC tested up to:   9.8
  * Author:            Abdullah Al Shoyeb
  * Author URI:        https://eosite.com/about/
  * License:           GPLv2 or later
@@ -20,7 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_CANARY_VERSION', '1.0.0' );
+define( 'EOSITE_CANARY_VERSION', '2.0.0' );
+define( 'CCANARY_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_CANARY_OPT_CFG', 'eosite_wc_canary_settings' );
 define( 'EOSITE_CANARY_OPT_RUNS', 'eosite_wc_canary_runs' );
 
@@ -42,13 +42,18 @@ add_filter(
 			sprintf(
 				'<a href="%s">%s</a>',
 				esc_url( admin_url( 'tools.php?page=eosite-checkout-canary' ) ),
-				esc_html__( 'Run Checkout Canary', 'checkout-canary-for-woocommerce' )
+				esc_html__( 'Checkout Canary Studio', 'checkout-canary-for-woocommerce' )
 			)
 		);
 		return $links;
 	}
 );
 
+/**
+ * Retrieve Checkout Canary settings safely.
+ *
+ * @return array<string, mixed>
+ */
 function eosite_canary_get_settings() {
 	$defaults = array(
 		'run_on_upgrade' => 1,
@@ -61,18 +66,19 @@ function eosite_canary_get_settings() {
 }
 
 /**
- * Execute 5-vector synthetic WooCommerce checkout & cart health probe.
+ * Execute multi-vector synthetic WooCommerce checkout & cart health probe.
  *
  * @param string $trigger Reason label (e.g. post-upgrade, manual, cron).
  * @return array<string, mixed>
  */
 function eosite_canary_run_probe( $trigger = 'manual' ) {
-	$checks = array();
-	$passed = true;
+	$checks   = array();
+	$passed   = true;
+	$total_ms = 0;
 
 	$endpoints = array(
-		'Homepage'      => home_url( '/' ),
-		'Store API Cart'=> home_url( '/wp-json/wc/store/v1/cart' ),
+		'Homepage'       => home_url( '/' ),
+		'Store API Cart' => home_url( '/wp-json/wc/store/v1/cart' ),
 	);
 
 	if ( function_exists( 'wc_get_page_permalink' ) ) {
@@ -90,6 +96,7 @@ function eosite_canary_run_probe( $trigger = 'manual' ) {
 		$t0   = microtime( true );
 		$res  = wp_remote_get( $url, array( 'timeout' => 10, 'redirection' => 2 ) );
 		$ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+		$total_ms += $ms;
 		$code = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
 		$body = is_wp_error( $res ) ? '' : (string) wp_remote_retrieve_body( $res );
 
@@ -101,7 +108,8 @@ function eosite_canary_run_probe( $trigger = 'manual' ) {
 		$checks[] = array(
 			'vector' => $label,
 			'status' => $ok ? 'PASS' : 'FAIL',
-			'detail' => is_wp_error( $res ) ? $res->get_error_message() : sprintf( 'HTTP %d (%dms)%s', $code, $ms, $fatal_found ? ' [FATAL TEXT DETECTED]' : '' ),
+			'ms'     => $ms,
+			'detail' => is_wp_error( $res ) ? $res->get_error_message() : sprintf( 'HTTP %d (%dms)%s', $code, $ms, $fatal_found ? ' [FATAL DETECTED]' : '' ),
 		);
 	}
 
@@ -114,15 +122,17 @@ function eosite_canary_run_probe( $trigger = 'manual' ) {
 		$checks[] = array(
 			'vector' => 'Enabled Payment Gateways',
 			'status' => $gw_count > 0 ? 'PASS' : 'FAIL',
+			'ms'     => 1,
 			'detail' => sprintf( '%d active gateway(s) initialized cleanly.', $gw_count ),
 		);
 	}
 
 	$run = array(
-		'ts'      => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
-		'trigger' => sanitize_key( $trigger ),
-		'overall' => $passed ? 'PASS' : 'FAIL',
-		'checks'  => $checks,
+		'ts'       => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
+		'trigger'  => sanitize_key( $trigger ),
+		'overall'  => $passed ? 'PASS' : 'FAIL',
+		'total_ms' => $total_ms,
+		'checks'   => $checks,
 	);
 
 	$runs = get_option( EOSITE_CANARY_OPT_RUNS, array() );
@@ -140,22 +150,24 @@ function eosite_canary_run_probe( $trigger = 'manual' ) {
 }
 
 /**
- * Alert store administrators immediately upon synthetic checkout regression.
+ * Alert store administrators upon synthetic checkout regression or test alert.
  *
- * @param array<string, mixed> $run Probe result summary.
+ * @param array<string, mixed> $run Probe summary.
+ * @param bool $is_test Whether manually triggered as test.
  */
-function eosite_canary_dispatch_alert( $run ) {
+function eosite_canary_dispatch_alert( $run, $is_test = false ) {
 	$cfg   = eosite_canary_get_settings();
 	$host  = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );
-	$lines = array( sprintf( '[%s] CRITICAL: WooCommerce Checkout Canary FAILED (%s)', $host, (string) $run['trigger'] ) );
-	foreach ( (array) $run['checks'] as $chk ) {
+	$tag   = $is_test ? 'TEST ALERT' : 'CRITICAL: Checkout Canary FAILED';
+	$lines = array( sprintf( '[%s] %s (%s)', $host, $tag, (string) ( $run['trigger'] ?? 'manual' ) ) );
+	foreach ( (array) ( $run['checks'] ?? array() ) as $chk ) {
 		$lines[] = sprintf( '- [%s] %s: %s', $chk['status'], $chk['vector'], $chk['detail'] );
 	}
 	$msg = implode( "\n", $lines );
 
 	$email = sanitize_email( (string) $cfg['alert_email'] );
 	if ( '' !== $email ) {
-		wp_mail( $email, sprintf( '[%s] WooCommerce Checkout Regression Alert', $host ), $msg );
+		wp_mail( $email, sprintf( '[%s] WooCommerce Checkout Canary Notice', $host ), $msg );
 	}
 	$slack = esc_url_raw( (string) $cfg['slack_webhook'] );
 	if ( '' !== $slack && 0 === stripos( $slack, 'https://' ) ) {
@@ -186,7 +198,7 @@ add_action(
 	'admin_menu',
 	static function () {
 		add_management_page(
-			__( 'Checkout Canary', 'checkout-canary-for-woocommerce' ),
+			__( 'Checkout Canary Studio', 'checkout-canary-for-woocommerce' ),
 			__( 'Checkout Canary', 'checkout-canary-for-woocommerce' ),
 			'manage_options',
 			'eosite-checkout-canary',
@@ -195,10 +207,25 @@ add_action(
 	}
 );
 
+add_action(
+	'admin_enqueue_scripts',
+	static function ( $hook ) {
+		if ( 'tools_page_eosite-checkout-canary' !== $hook ) {
+			return;
+		}
+		wp_enqueue_style( 'ccanary-admin', CCANARY_URL . 'assets/admin.css', array(), EOSITE_CANARY_VERSION );
+		wp_enqueue_script( 'ccanary-admin', CCANARY_URL . 'assets/admin.js', array(), EOSITE_CANARY_VERSION, true );
+	}
+);
+
+/**
+ * Render Tools -> Checkout Canary Studio.
+ */
 function eosite_canary_render_admin_page() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
+	$notice_msg = '';
 	if ( isset( $_POST['eosite_canary_save'] ) && check_admin_referer( 'eosite_canary_save_nonce' ) ) {
 		update_option(
 			EOSITE_CANARY_OPT_CFG,
@@ -210,73 +237,145 @@ function eosite_canary_render_admin_page() {
 			),
 			false
 		);
-		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Checkout Canary settings saved.', 'checkout-canary-for-woocommerce' ) . '</p></div>';
+		$notice_msg = __( 'Checkout Canary settings saved.', 'checkout-canary-for-woocommerce' );
 	}
 	if ( isset( $_POST['eosite_canary_run_now'] ) && check_admin_referer( 'eosite_canary_run_nonce' ) ) {
-		$res = eosite_canary_run_probe( 'manual' );
-		$cls = ( 'PASS' === $res['overall'] ) ? 'notice-success' : 'notice-error';
-		echo '<div class="notice ' . esc_attr( $cls ) . '"><p>' . esc_html__( 'Checkout Canary Result: ', 'checkout-canary-for-woocommerce' ) . '<strong>' . esc_html( $res['overall'] ) . '</strong></p></div>';
+		$res        = eosite_canary_run_probe( 'manual' );
+		$notice_msg = sprintf( __( 'Checkout Canary Probe Result: %s', 'checkout-canary-for-woocommerce' ), (string) $res['overall'] );
+	}
+	if ( isset( $_POST['ccanary_test_alert'] ) && check_admin_referer( 'eosite_canary_run_nonce' ) ) {
+		eosite_canary_dispatch_alert(
+			array(
+				'trigger' => 'test_dispatch',
+				'checks'  => array(
+					array( 'status' => 'PASS', 'vector' => 'Alert Pipeline Test', 'detail' => 'Verified email + webhook channel connectivity.' ),
+				),
+			),
+			true
+		);
+		$notice_msg = __( 'Test Canary Alert dispatched to configured Email / Webhook!', 'checkout-canary-for-woocommerce' );
 	}
 
 	$cfg  = eosite_canary_get_settings();
 	$runs = get_option( EOSITE_CANARY_OPT_RUNS, array() );
+	if ( ! is_array( $runs ) ) {
+		$runs = array();
+	}
+	$latest     = $runs[0] ?? array();
+	$pass_runs  = count( array_filter( $runs, static function ( $r ) { return 'PASS' === ( $r['overall'] ?? '' ); } ) );
+	$uptime_pct = count( $runs ) > 0 ? (int) round( ( $pass_runs / count( $runs ) ) * 100 ) : 100;
+	$dash       = round( ( $uptime_pct / 100 ) * 251.3, 1 );
 	?>
-	<div class="wrap">
-		<h1><?php esc_html_e( 'Checkout Canary for WooCommerce', 'checkout-canary-for-woocommerce' ); ?></h1>
-		<p>
-			<?php esc_html_e( 'Automatically probes Cart, Checkout, Store API & Payment Gateways right after every plugin/theme update.', 'checkout-canary-for-woocommerce' ); ?>
-			<a href="https://eosite.com/tools/woocommerce-checkout-audit/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Checkout TTFB & HPOS Simulator ->', 'checkout-canary-for-woocommerce' ); ?></a>
-		</p>
+	<div class="wrap cc-studio">
+		<div class="cc-toast <?php echo '' !== $notice_msg ? 'is-visible' : ''; ?>" id="cc-toast" role="status"><?php echo esc_html( $notice_msg ); ?></div>
 
-		<form method="post" action="" style="margin:14px 0;">
-			<?php wp_nonce_field( 'eosite_canary_run_nonce' ); ?>
-			<button type="submit" name="eosite_canary_run_now" class="button button-primary button-hero"><?php esc_html_e( 'Run Synthetic Checkout Probe Now', 'checkout-canary-for-woocommerce' ); ?></button>
-		</form>
+		<div class="cc-hero">
+			<div>
+				<div class="cc-kicker">
+					<span class="cc-dot"></span>
+					<?php esc_html_e( 'WOOCOMMERCE POST-UPDATE CANARY GUARDIAN', 'checkout-canary-for-woocommerce' ); ?>
+					<span class="cc-ver">v<?php echo esc_html( EOSITE_CANARY_VERSION ); ?></span>
+				</div>
+				<h1><?php esc_html_e( 'Checkout Canary Studio', 'checkout-canary-for-woocommerce' ); ?></h1>
+				<p><?php esc_html_e( 'Automatically tests Storefront, Cart, Checkout, Store API & Payment Gateways after plugin updates — preventing silent checkout outages.', 'checkout-canary-for-woocommerce' ); ?></p>
+			</div>
+			<div class="cc-hero-actions">
+				<form method="post" action="" style="display:inline-flex;gap:8px;flex-wrap:wrap;">
+					<?php wp_nonce_field( 'eosite_canary_run_nonce' ); ?>
+					<button type="submit" name="eosite_canary_run_now" class="cc-btn cc-btn-primary"><?php esc_html_e( 'Run Live Checkout Probe', 'checkout-canary-for-woocommerce' ); ?></button>
+					<button type="submit" name="ccanary_test_alert" class="cc-btn cc-btn-ghost"><?php esc_html_e( 'Send Test Alert', 'checkout-canary-for-woocommerce' ); ?></button>
+				</form>
+			</div>
+		</div>
 
-		<div class="card" style="max-width:860px;padding:16px 20px;margin-bottom:20px;">
-			<h2><?php esc_html_e( 'Update Trigger & Alert Channels', 'checkout-canary-for-woocommerce' ); ?></h2>
+		<div class="cc-kpi-grid">
+			<div class="cc-card cc-gauge-card">
+				<svg class="cc-ring" viewBox="0 0 100 100" aria-hidden="true">
+					<circle class="cc-ring-bg" cx="50" cy="50" r="40"></circle>
+					<circle class="cc-ring-fg" cx="50" cy="50" r="40" stroke-dasharray="<?php echo esc_attr( $dash . ' 251.3' ); ?>"></circle>
+				</svg>
+				<div>
+					<div class="cc-kpi-lbl"><?php esc_html_e( 'Checkout Uptime', 'checkout-canary-for-woocommerce' ); ?></div>
+					<div class="cc-kpi-val"><?php echo esc_html( (string) $uptime_pct ); ?><span>%</span></div>
+					<div class="cc-kpi-sub"><?php echo esc_html( $pass_runs . '/' . count( $runs ) . ' ' . __( 'passed probes', 'checkout-canary-for-woocommerce' ) ); ?></div>
+				</div>
+			</div>
+			<div class="cc-card">
+				<div class="cc-kpi-lbl"><?php esc_html_e( 'Latest Sweep Latency', 'checkout-canary-for-woocommerce' ); ?></div>
+				<div class="cc-kpi-val"><?php echo esc_html( (string) ( $latest['total_ms'] ?? 0 ) ); ?> <small>ms</small></div>
+				<div class="cc-kpi-sub"><?php echo ! empty( $latest['ts'] ) ? esc_html( (string) $latest['ts'] ) : esc_html__( 'Not yet probed', 'checkout-canary-for-woocommerce' ); ?></div>
+			</div>
+			<div class="cc-card">
+				<div class="cc-kpi-lbl"><?php esc_html_e( 'Post-Update Hook', 'checkout-canary-for-woocommerce' ); ?></div>
+				<div class="cc-kpi-val"><?php echo ! empty( $cfg['run_on_upgrade'] ) ? esc_html__( 'ARMED', 'checkout-canary-for-woocommerce' ) : esc_html__( 'PAUSED', 'checkout-canary-for-woocommerce' ); ?></div>
+				<div class="cc-kpi-sub"><?php esc_html_e( 'Auto-runs 10s after upgrades', 'checkout-canary-for-woocommerce' ); ?></div>
+			</div>
+			<div class="cc-card">
+				<div class="cc-kpi-lbl"><?php esc_html_e( 'Uptime Strip (Last 20)', 'checkout-canary-for-woocommerce' ); ?></div>
+				<div class="cc-dots-row">
+					<?php if ( empty( $runs ) ) : ?>
+						<span class="cc-muted"><?php esc_html_e( 'Run first probe', 'checkout-canary-for-woocommerce' ); ?></span>
+					<?php else : ?>
+						<?php foreach ( array_reverse( $runs ) as $run_dot ) : ?>
+							<span class="cc-status-dot is-<?php echo esc_attr( strtolower( (string) ( $run_dot['overall'] ?? 'pass' ) ) ); ?>" title="<?php echo esc_attr( (string) ( $run_dot['ts'] ?? '' ) ); ?>"></span>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</div>
+			</div>
+		</div>
+
+		<?php if ( ! empty( $latest['checks'] ) ) : ?>
+			<div class="cc-panel">
+				<h2><?php esc_html_e( 'Latest Probe Latency Waterfall', 'checkout-canary-for-woocommerce' ); ?></h2>
+				<div class="cc-wf-list">
+					<?php foreach ( (array) $latest['checks'] as $chk ) :
+						$ms  = (int) ( $chk['ms'] ?? 0 );
+						$bar = min( 100, max( 4, (int) round( $ms / 12 ) ) );
+						?>
+						<div class="cc-wf-row">
+							<span class="cc-badge is-<?php echo esc_attr( strtolower( (string) $chk['status'] ) ); ?>"><?php echo esc_html( (string) $chk['status'] ); ?></span>
+							<strong><?php echo esc_html( (string) $chk['vector'] ); ?></strong>
+							<div class="cc-wf-track"><div class="cc-wf-fill" style="width:<?php echo esc_attr( (string) $bar ); ?>%;"></div></div>
+							<span class="cc-muted"><?php echo esc_html( (string) $chk['detail'] ); ?></span>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			</div>
+		<?php endif; ?>
+
+		<div class="cc-panel">
+			<h2><?php esc_html_e( 'Trigger & Alert Configuration', 'checkout-canary-for-woocommerce' ); ?></h2>
 			<form method="post" action="">
 				<?php wp_nonce_field( 'eosite_canary_save_nonce' ); ?>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Triggers', 'checkout-canary-for-woocommerce' ); ?></th>
-						<td><label><input type="checkbox" name="run_on_upgrade" value="1" <?php checked( 1, (int) $cfg['run_on_upgrade'] ); ?>> <?php esc_html_e( 'Auto-probe Cart & Checkout 10s after any WordPress plugin/theme update', 'checkout-canary-for-woocommerce' ); ?></label></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="alert_email"><?php esc_html_e( 'Alert Email', 'checkout-canary-for-woocommerce' ); ?></label></th>
-						<td><input type="email" id="alert_email" name="alert_email" class="regular-text" value="<?php echo esc_attr( (string) $cfg['alert_email'] ); ?>"></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="slack_webhook"><?php esc_html_e( 'Slack / Discord Webhook URL', 'checkout-canary-for-woocommerce' ); ?></label></th>
-						<td><input type="url" id="slack_webhook" name="slack_webhook" class="regular-text" value="<?php echo esc_attr( (string) $cfg['slack_webhook'] ); ?>"></td>
-					</tr>
-				</table>
-				<?php submit_button( __( 'Save Canary Settings', 'checkout-canary-for-woocommerce' ), 'secondary', 'eosite_canary_save' ); ?>
+				<div class="cc-form-grid">
+					<label class="cc-toggle-card"><input type="checkbox" name="run_on_upgrade" value="1" <?php checked( 1, (int) $cfg['run_on_upgrade'] ); ?>><div><strong><?php esc_html_e( 'Auto-Probe After Updates', 'checkout-canary-for-woocommerce' ); ?></strong><span><?php esc_html_e( 'Schedules probe automatically after any plugin/theme upgrade.', 'checkout-canary-for-woocommerce' ); ?></span></div></label>
+					<div class="cc-toggle-card"><div><strong><label for="alert_email"><?php esc_html_e( 'Alert Email', 'checkout-canary-for-woocommerce' ); ?></label></strong><input type="email" id="alert_email" name="alert_email" class="regular-text" value="<?php echo esc_attr( (string) $cfg['alert_email'] ); ?>"></div></div>
+					<div class="cc-toggle-card"><div><strong><label for="slack_webhook"><?php esc_html_e( 'Slack / Discord Webhook', 'checkout-canary-for-woocommerce' ); ?></label></strong><input type="url" id="slack_webhook" name="slack_webhook" class="regular-text" value="<?php echo esc_attr( (string) $cfg['slack_webhook'] ); ?>"></div></div>
+				</div>
+				<p><button type="submit" name="eosite_canary_save" class="cc-btn cc-btn-primary"><?php esc_html_e( 'Save Canary Settings', 'checkout-canary-for-woocommerce' ); ?></button></p>
 			</form>
 		</div>
 
-		<h2><?php esc_html_e( 'Recent Canary Runs (Latest 20)', 'checkout-canary-for-woocommerce' ); ?></h2>
-		<table class="widefat striped" style="max-width:960px;">
-			<thead><tr><th>Timestamp</th><th>Trigger</th><th>Result</th><th>Checks Summary</th></tr></thead>
-			<tbody>
-				<?php if ( empty( $runs ) ) : ?>
-					<tr><td colspan="4"><?php esc_html_e( 'No canary probes executed yet.', 'checkout-canary-for-woocommerce' ); ?></td></tr>
-				<?php else : ?>
-					<?php foreach ( $runs as $r ) : ?>
-						<tr>
-							<td><?php echo esc_html( (string) ( $r['ts'] ?? '' ) ); ?></td>
-							<td><code><?php echo esc_html( (string) ( $r['trigger'] ?? '' ) ); ?></code></td>
-							<td><strong><?php echo esc_html( (string) ( $r['overall'] ?? '' ) ); ?></strong></td>
-							<td>
-								<?php foreach ( (array) ( $r['checks'] ?? array() ) as $c ) : ?>
-									<div><code><?php echo esc_html( $c['status'] ); ?></code> <strong><?php echo esc_html( $c['vector'] ); ?>:</strong> <?php echo esc_html( $c['detail'] ); ?></div>
-								<?php endforeach; ?>
-							</td>
-						</tr>
-					<?php endforeach; ?>
-				<?php endif; ?>
-			</tbody>
-		</table>
+		<div class="cc-panel">
+			<h2><?php esc_html_e( 'Probe Execution History', 'checkout-canary-for-woocommerce' ); ?></h2>
+			<table class="cc-table">
+				<thead><tr><th><?php esc_html_e( 'Timestamp', 'checkout-canary-for-woocommerce' ); ?></th><th><?php esc_html_e( 'Trigger', 'checkout-canary-for-woocommerce' ); ?></th><th><?php esc_html_e( 'Status', 'checkout-canary-for-woocommerce' ); ?></th><th><?php esc_html_e( 'Checks', 'checkout-canary-for-woocommerce' ); ?></th></tr></thead>
+				<tbody>
+					<?php if ( empty( $runs ) ) : ?>
+						<tr><td colspan="4"><?php esc_html_e( 'No canary probes executed yet.', 'checkout-canary-for-woocommerce' ); ?></td></tr>
+					<?php else : ?>
+						<?php foreach ( $runs as $r ) : ?>
+							<tr>
+								<td><?php echo esc_html( (string) ( $r['ts'] ?? '' ) ); ?></td>
+								<td><code><?php echo esc_html( (string) ( $r['trigger'] ?? '' ) ); ?></code></td>
+								<td><span class="cc-badge is-<?php echo esc_attr( strtolower( (string) ( $r['overall'] ?? 'pass' ) ) ); ?>"><?php echo esc_html( (string) ( $r['overall'] ?? '' ) ); ?></span></td>
+								<td><?php echo esc_html( count( (array) ( $r['checks'] ?? array() ) ) . ' checks (' . (int) ( $r['total_ms'] ?? 0 ) . 'ms)' ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
 	</div>
 	<?php
 }
@@ -295,4 +394,3 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		}
 	);
 }
-
