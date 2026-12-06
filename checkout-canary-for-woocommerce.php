@@ -3,7 +3,7 @@
  * Plugin Name:       Checkout Canary for WooCommerce
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Visual post-update WooCommerce revenue guardian: runs synthetic multi-vector probes on Storefront, Cart, Checkout, Store API /wc/store/v1/cart, active payment gateways & debug.log fatals right after plugin/theme updates, featuring uptime timeline dots, latency ms bars & instant Slack/Discord/Email alerts.
- * Version:           2.0.0
+ * Version:           2.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * WC requires at least: 7.0
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_CANARY_VERSION', '2.0.0' );
+define( 'EOSITE_CANARY_VERSION', '2.1.0' );
 define( 'CCANARY_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_CANARY_OPT_CFG', 'eosite_wc_canary_settings' );
 define( 'EOSITE_CANARY_OPT_RUNS', 'eosite_wc_canary_runs' );
@@ -263,6 +263,16 @@ function eosite_canary_render_admin_page() {
 	}
 	$latest     = $runs[0] ?? array();
 	$pass_runs  = count( array_filter( $runs, static function ( $r ) { return 'PASS' === ( $r['overall'] ?? '' ); } ) );
+	$failed_as  = 0;
+	if ( class_exists( 'WooCommerce' ) ) {
+		global $wpdb;
+		$as_table = $wpdb->prefix . 'actionscheduler_actions';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $as_table ) ) === $as_table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$failed_as = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'failed'", $as_table ) );
+		}
+	}
 	$uptime_pct = count( $runs ) > 0 ? (int) round( ( $pass_runs / count( $runs ) ) * 100 ) : 100;
 	$dash       = round( ( $uptime_pct / 100 ) * 251.3, 1 );
 	?>
@@ -308,7 +318,12 @@ function eosite_canary_render_admin_page() {
 			<div class="cc-card">
 				<div class="cc-kpi-lbl"><?php esc_html_e( 'Post-Update Hook', 'checkout-canary-for-woocommerce' ); ?></div>
 				<div class="cc-kpi-val"><?php echo ! empty( $cfg['run_on_upgrade'] ) ? esc_html__( 'ARMED', 'checkout-canary-for-woocommerce' ) : esc_html__( 'PAUSED', 'checkout-canary-for-woocommerce' ); ?></div>
-				<div class="cc-kpi-sub"><?php esc_html_e( 'Auto-runs 10s after upgrades', 'checkout-canary-for-woocommerce' ); ?></div>
+				<div class="cc-kpi-sub">
+					<?php
+					/* translators: %d: count of failed WooCommerce Action Scheduler jobs. */
+					echo esc_html( sprintf( __( 'Auto-runs post-upgrade · %d failed jobs', 'checkout-canary-for-woocommerce' ), $failed_as ) );
+					?>
+				</div>
 			</div>
 			<div class="cc-card">
 				<div class="cc-kpi-lbl"><?php esc_html_e( 'Uptime Strip (Last 20)', 'checkout-canary-for-woocommerce' ); ?></div>
