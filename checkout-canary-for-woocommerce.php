@@ -3,7 +3,7 @@
  * Plugin Name:       Checkout Canary for WooCommerce
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Visual post-update WooCommerce revenue guardian: runs synthetic multi-vector probes on Storefront, Cart, Checkout, Store API /wc/store/v1/cart, active payment gateways & debug.log fatals right after plugin/theme updates, featuring uptime timeline dots, latency ms bars & instant Slack/Discord/Email alerts.
- * Version:           2.1.0
+ * Version:           2.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * WC requires at least: 7.0
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_CANARY_VERSION', '2.1.0' );
+define( 'EOSITE_CANARY_VERSION', '2.2.0' );
 define( 'CCANARY_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_CANARY_OPT_CFG', 'eosite_wc_canary_settings' );
 define( 'EOSITE_CANARY_OPT_RUNS', 'eosite_wc_canary_runs' );
