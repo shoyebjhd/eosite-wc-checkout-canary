@@ -3,7 +3,7 @@
  * Plugin Name:       Checkout Canary for WooCommerce
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Visual post-update WooCommerce revenue guardian: runs synthetic multi-vector probes on Storefront, Cart, Checkout, Store API /wc/store/v1/cart, active payment gateways & debug.log fatals right after plugin/theme updates, featuring uptime timeline dots, latency ms bars & instant Slack/Discord/Email alerts.
- * Version:           2.2.0
+ * Version:           2.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * WC requires at least: 7.0
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_CANARY_VERSION', '2.2.0' );
+define( 'EOSITE_CANARY_VERSION', '2.3.0' );
 define( 'CCANARY_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_CANARY_OPT_CFG', 'eosite_wc_canary_settings' );
 define( 'EOSITE_CANARY_OPT_RUNS', 'eosite_wc_canary_runs' );
@@ -275,6 +275,10 @@ function eosite_canary_render_admin_page() {
 	}
 	$uptime_pct = count( $runs ) > 0 ? (int) round( ( $pass_runs / count( $runs ) ) * 100 ) : 100;
 	$dash       = round( ( $uptime_pct / 100 ) * 251.3, 1 );
+	$latencies  = array_map( static function ( $r ) { return (int) ( $r['total_ms'] ?? 0 ); }, $runs );
+	sort( $latencies );
+	$p95_ms = ! empty( $latencies ) ? $latencies[ max( 0, (int) floor( count( $latencies ) * 0.95 ) - 1 ) ] : 0;
+	$avg_ms = ! empty( $latencies ) ? (int) round( array_sum( $latencies ) / count( $latencies ) ) : 0;
 	?>
 	<div class="wrap cc-studio">
 		<div class="cc-toast <?php echo '' !== $notice_msg ? 'is-visible' : ''; ?>" id="cc-toast" role="status"><?php echo esc_html( $notice_msg ); ?></div>
@@ -313,7 +317,7 @@ function eosite_canary_render_admin_page() {
 			<div class="cc-card">
 				<div class="cc-kpi-lbl"><?php esc_html_e( 'Latest Sweep Latency', 'checkout-canary-for-woocommerce' ); ?></div>
 				<div class="cc-kpi-val"><?php echo esc_html( (string) ( $latest['total_ms'] ?? 0 ) ); ?> <small>ms</small></div>
-				<div class="cc-kpi-sub"><?php echo ! empty( $latest['ts'] ) ? esc_html( (string) $latest['ts'] ) : esc_html__( 'Not yet probed', 'checkout-canary-for-woocommerce' ); ?></div>
+				<div class="cc-kpi-sub"><?php echo ! empty( $runs ) ? esc_html( 'Avg ' . $avg_ms . 'ms · P95 ' . $p95_ms . 'ms' ) : esc_html__( 'Not yet probed', 'checkout-canary-for-woocommerce' ); ?></div>
 			</div>
 			<div class="cc-card">
 				<div class="cc-kpi-lbl"><?php esc_html_e( 'Post-Update Hook', 'checkout-canary-for-woocommerce' ); ?></div>

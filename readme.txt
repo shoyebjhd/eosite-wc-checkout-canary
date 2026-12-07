@@ -4,7 +4,7 @@ Tags: woocommerce, checkout monitor, uptime monitor, store health, hpos
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ Post-update WooCommerce checkout uptime guardian: probes Storefront, Cart, Check
 2. Open **Tools -> Checkout Canary** to run a live probe or test alert dispatch.
 
 == Changelog ==
+
+= 2.3.0 =
+* Added Mean & P95 checkout probe latency calculations in the Studio KPI summary.
 
 = 2.2.0 =
 * Added WP-Admin mobile & tablet responsiveness (`<= 782px`) across KPI cards, probe waterfall rows, and alert tables.
