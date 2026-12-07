@@ -3,7 +3,7 @@
  * Plugin Name:       Checkout Canary for WooCommerce
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Visual post-update WooCommerce revenue guardian: runs synthetic multi-vector probes on Storefront, Cart, Checkout, Store API /wc/store/v1/cart, active payment gateways & debug.log fatals right after plugin/theme updates, featuring uptime timeline dots, latency ms bars & instant Slack/Discord/Email alerts.
- * Version:           2.3.0
+ * Version:           2.3.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * WC requires at least: 7.0
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_CANARY_VERSION', '2.3.0' );
+define( 'EOSITE_CANARY_VERSION', '2.3.1' );
 define( 'CCANARY_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_CANARY_OPT_CFG', 'eosite_wc_canary_settings' );
 define( 'EOSITE_CANARY_OPT_RUNS', 'eosite_wc_canary_runs' );
@@ -170,8 +170,8 @@ function eosite_canary_dispatch_alert( $run, $is_test = false ) {
 		wp_mail( $email, sprintf( '[%s] WooCommerce Checkout Canary Notice', $host ), $msg );
 	}
 	$slack = esc_url_raw( (string) $cfg['slack_webhook'] );
-	if ( '' !== $slack && 0 === stripos( $slack, 'https://' ) ) {
-		wp_remote_post(
+	if ( '' !== $slack && 0 === stripos( $slack, 'https://' ) && wp_http_validate_url( $slack ) ) {
+		wp_safe_remote_post(
 			$slack,
 			array(
 				'timeout'  => 4,
@@ -240,7 +240,8 @@ function eosite_canary_render_admin_page() {
 		$notice_msg = __( 'Checkout Canary settings saved.', 'checkout-canary-for-woocommerce' );
 	}
 	if ( isset( $_POST['eosite_canary_run_now'] ) && check_admin_referer( 'eosite_canary_run_nonce' ) ) {
-		$res        = eosite_canary_run_probe( 'manual' );
+		$res = eosite_canary_run_probe( 'manual' );
+		/* translators: %s: Overall synthetic checkout probe result label. */
 		$notice_msg = sprintf( __( 'Checkout Canary Probe Result: %s', 'checkout-canary-for-woocommerce' ), (string) $res['overall'] );
 	}
 	if ( isset( $_POST['ccanary_test_alert'] ) && check_admin_referer( 'eosite_canary_run_nonce' ) ) {
