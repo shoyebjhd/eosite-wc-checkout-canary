@@ -70,6 +70,26 @@ class Eosite_Wcsp_Rest {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
+
+		register_rest_route(
+			'eosite-wcsp/v1',
+			'/export-settings',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'export_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+			)
+		);
+
+		register_rest_route(
+			'eosite-wcsp/v1',
+			'/import-settings',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'import_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+			)
+		);
 	}
 
 	/**
@@ -98,7 +118,8 @@ class Eosite_Wcsp_Rest {
 		if ( ! is_array( $params ) ) {
 			$params = $request->get_params();
 		}
-		$clean = Eosite_Wcsp_Probe::sanitize_settings( is_array( $params ) ? $params : array() );
+		$existing = Eosite_Wcsp_Probe::get_settings();
+		$clean    = Eosite_Wcsp_Probe::sanitize_settings( is_array( $params ) ? $params : array(), $existing );
 		update_option( EOSITE_WCSP_OPT_CFG, $clean, false );
 		Eosite_Wcsp_Probe::sync_cron_schedule( $clean );
 
@@ -137,5 +158,48 @@ class Eosite_Wcsp_Rest {
 	 */
 	public static function test_alert() {
 		return rest_ensure_response( Eosite_Wcsp_Probe::dispatch_alert( array(), true ) );
+	}
+
+	/**
+	 * GET /export-settings
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response
+	 */
+	public static function export_settings( WP_REST_Request $request ) {
+		$mask_param = $request->get_param( 'mask' );
+		$mask       = null === $mask_param ? true : ! in_array( strtolower( (string) $mask_param ), array( '0', 'false', 'no' ), true );
+		return rest_ensure_response( Eosite_Wcsp_Probe::export_blueprint( $mask ) );
+	}
+
+	/**
+	 * POST /import-settings
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function import_settings( WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) ) {
+			return new WP_Error( 'invalid_blueprint', __( 'Invalid JSON blueprint payload.', 'eosite-storeprobe-for-woocommerce' ), array( 'status' => 400 ) );
+		}
+
+		$raw_settings = isset( $params['settings'] ) && is_array( $params['settings'] ) ? $params['settings'] : $params;
+		if ( empty( $raw_settings ) || ! is_array( $raw_settings ) ) {
+			return new WP_Error( 'empty_blueprint', __( 'Blueprint contains no recognizable settings.', 'eosite-storeprobe-for-woocommerce' ), array( 'status' => 400 ) );
+		}
+
+		$existing = Eosite_Wcsp_Probe::get_settings();
+		$clean    = Eosite_Wcsp_Probe::sanitize_settings( $raw_settings, $existing );
+		update_option( EOSITE_WCSP_OPT_CFG, $clean, false );
+		Eosite_Wcsp_Probe::sync_cron_schedule( $clean );
+
+		return rest_ensure_response(
+			array(
+				'imported' => true,
+				'settings' => $clean,
+				'next_run' => wp_next_scheduled( 'eosite_wcsp_scheduled_probe' ),
+			)
+		);
 	}
 }

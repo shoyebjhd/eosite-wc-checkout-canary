@@ -24,7 +24,7 @@ class Eosite_Wcsp_Cli {
 	}
 
 	/**
-	 * Run the 5-point WooCommerce synthetic checkout probe immediately.
+	 * Run the 6-point WooCommerce synthetic checkout probe immediately.
 	 *
 	 * ## OPTIONS
 	 * [--alert]

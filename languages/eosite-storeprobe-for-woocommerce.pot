@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: EOSITE StoreProbe Monitor for WooCommerce 2.5.0\n"
+"Project-Id-Version: EOSITE StoreProbe Monitor for WooCommerce 2.6.0\n"
 "Report-Msgid-Bugs-To: https://eosite.com/open-source/\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -46,7 +46,7 @@ msgid "Open Studio"
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:103
-msgid "Running 5-point WooCommerce synthetic probe..."
+msgid "Running synthetic WooCommerce probe..."
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:104
@@ -57,310 +57,362 @@ msgstr ""
 msgid "Schedule & alert settings saved."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:106 includes/class-eosite-wcsp-probe.php:472
+#: includes/class-eosite-wcsp-admin.php:106 includes/class-eosite-wcsp-probe.php:630
 msgid "Test alert dispatched."
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:107
+msgid "Settings blueprint exported as JSON."
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:108
+msgid "Settings blueprint imported & applied."
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:109
+msgid "Please provide valid StoreProbe blueprint JSON."
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:110
 msgid "Request failed. Please retry."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:162
+#: includes/class-eosite-wcsp-admin.php:165
 msgid "EOSITE WOOCOMMERCE RELIABILITY STUDIO"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:165
+#: includes/class-eosite-wcsp-admin.php:168
 msgid "EOSITE StoreProbe Monitor for WooCommerce"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:166
+#: includes/class-eosite-wcsp-admin.php:169
 msgid "Catch broken carts, checkout fatal errors, malformed Store API responses, missing payment gateways, and Action Scheduler backlogs before shoppers abandon checkout."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:169
+#: includes/class-eosite-wcsp-admin.php:172
 msgid "Send Test Alert"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:170
+#: includes/class-eosite-wcsp-admin.php:173
 msgid "Run Synthetic Probe Now"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:178
+#: includes/class-eosite-wcsp-admin.php:181
 msgid "Run Baseline Synthetic Probe"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:179
-msgid "Validates Cart, Checkout, Store API JSON, Gateways & Action Scheduler."
+#: includes/class-eosite-wcsp-admin.php:182
+msgid "Validates Cart, Checkout, Store API JSON, Gateways, Action Scheduler & Cache Isolation."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:185
+#: includes/class-eosite-wcsp-admin.php:188
 msgid "Schedule Automated Cron Probes"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:186
+#: includes/class-eosite-wcsp-admin.php:189
 msgid "Run hourly, twice-daily, or daily background verification."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:192
+#: includes/class-eosite-wcsp-admin.php:195
 msgid "Wire Slack, Discord or Email Alerts"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:193
+#: includes/class-eosite-wcsp-admin.php:196
 msgid "Auto-detects Discord content vs Slack text webhook payloads."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:205
+#: includes/class-eosite-wcsp-admin.php:208
 msgid "Checkout Health Score"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:207
+#: includes/class-eosite-wcsp-admin.php:210
 msgid "Run probe to measure"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:211
+#: includes/class-eosite-wcsp-admin.php:214
 msgid "Avg Storefront Latency"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:217
+#: includes/class-eosite-wcsp-admin.php:220
 msgid "Warn threshold: %dms"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:224
+#: includes/class-eosite-wcsp-admin.php:227
 msgid "Cron Cadence"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:230
+#: includes/class-eosite-wcsp-admin.php:233
 msgid "Scheduled checks paused"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:235
+#: includes/class-eosite-wcsp-admin.php:238
 msgid "Probes Recorded"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:237
+#: includes/class-eosite-wcsp-admin.php:240
 msgid "HPOS & Checkout Blocks compatible"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:242
-msgid "Live 5-Point Probe"
+#: includes/class-eosite-wcsp-admin.php:245
+msgid "Live 6-Point Probe"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:243
+#: includes/class-eosite-wcsp-admin.php:246
 msgid "Schedule & Alerts"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:244
+#: includes/class-eosite-wcsp-admin.php:247
 msgid "Latency Trend & History"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:250
+#: includes/class-eosite-wcsp-admin.php:253
 msgid "Latest WooCommerce Synthetic Check Breakdown"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:256
+#: includes/class-eosite-wcsp-admin.php:259
 msgid "Subsystem"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:257
+#: includes/class-eosite-wcsp-admin.php:260
 msgid "Target"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:258
+#: includes/class-eosite-wcsp-admin.php:261
 msgid "Latency"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:259
+#: includes/class-eosite-wcsp-admin.php:262
 msgid "Status"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:260
+#: includes/class-eosite-wcsp-admin.php:263
 msgid "Diagnostic Detail"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:265
+#: includes/class-eosite-wcsp-admin.php:268
 msgid "No probe has been executed yet. Click \"Run Synthetic Probe Now\" to test your storefront."
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:291
+#: includes/class-eosite-wcsp-admin.php:294
 msgid "WP-Cron Schedule & Thresholds"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:295
+#: includes/class-eosite-wcsp-admin.php:298
 msgid "Automated Probe Cadence"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:297
+#: includes/class-eosite-wcsp-admin.php:300
 msgid "Manual Only (Disabled)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:298
+#: includes/class-eosite-wcsp-admin.php:301
 msgid "Hourly"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:299
+#: includes/class-eosite-wcsp-admin.php:302
 msgid "Twice Daily"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:300
+#: includes/class-eosite-wcsp-admin.php:303
 msgid "Daily (Recommended)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:304
+#: includes/class-eosite-wcsp-admin.php:307
 msgid "Slow Response Warning Threshold (ms)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:308
+#: includes/class-eosite-wcsp-admin.php:311
 msgid "Action Scheduler Failed Jobs Alert Threshold"
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:316
+msgid "Enable 6th probe check: Cache/Cookie Isolation & Currency Vary on Cart/Store API"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:323
 msgid "Outage Alert Channels (Slack, Discord & Email)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:320
+#: includes/class-eosite-wcsp-admin.php:327
 msgid "Alert Email Address (optional)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:324
+#: includes/class-eosite-wcsp-admin.php:331
 msgid "Slack or Discord Incoming Webhook URL (optional)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:329
+#: includes/class-eosite-wcsp-admin.php:336
 msgid "Send alerts on WARN (slow latency / backlog) in addition to FAIL"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:331
+#: includes/class-eosite-wcsp-admin.php:338
 msgid "Save Schedule & Alert Settings"
 msgstr ""
 
-#: includes/class-eosite-wcsp-admin.php:340
-msgid "Latency Trend Sparkline & Probe History (Last 30 Runs)"
-msgstr ""
-
-#: includes/class-eosite-wcsp-admin.php:343
-msgid "Average checkout probe latency trend"
+#: includes/class-eosite-wcsp-admin.php:345
+msgid "Settings Blueprint (JSON Export / Import)"
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:351
-msgid "UTC Timestamp"
-msgstr ""
-
-#: includes/class-eosite-wcsp-admin.php:352
-msgid "Overall"
-msgstr ""
-
-#: includes/class-eosite-wcsp-admin.php:353
-msgid "Score"
+msgid "Mask Slack/Discord webhook URL on export (preserves existing secret on re-import)"
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:354
-msgid "Avg Latency"
+msgid "Export Blueprint JSON"
 msgstr ""
 
 #: includes/class-eosite-wcsp-admin.php:359
+msgid "Load Blueprint JSON File or Paste JSON Below"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:364
+msgid "Import Blueprint JSON"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:374
+msgid "Latency Trend Sparkline & Probe History (Last 30 Runs)"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:377
+msgid "Average checkout probe latency trend"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:385
+msgid "UTC Timestamp"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:386
+msgid "Overall"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:387
+msgid "Score"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:388
+msgid "Avg Latency"
+msgstr ""
+
+#: includes/class-eosite-wcsp-admin.php:393
 msgid "No historical runs logged yet."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:128
+#: includes/class-eosite-wcsp-probe.php:161
 msgid "Page or endpoint URL is not configured."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:168
+#: includes/class-eosite-wcsp-probe.php:201
 msgid "Unexpected HTTP %d response."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:179
+#: includes/class-eosite-wcsp-probe.php:212
 msgid "PHP fatal or critical WordPress error string detected in response."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:192
+#: includes/class-eosite-wcsp-probe.php:225
 msgid "Store API returned invalid JSON or missing items/totals keys."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:210
+#: includes/class-eosite-wcsp-probe.php:243
 msgid "HTTP 200 received, but expected WooCommerce markup markers were absent."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:219
+#: includes/class-eosite-wcsp-probe.php:252
 msgid "Slow response (%1$dms > %2$dms threshold)."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:221
+#: includes/class-eosite-wcsp-probe.php:254
 msgid "Healthy HTTP %1$d (%2$dms)."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:241
+#: includes/class-eosite-wcsp-probe.php:274
 msgid "Payment Gateways"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:246
+#: includes/class-eosite-wcsp-probe.php:279
 msgid "WooCommerce gateway registry unavailable in this context."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:257
+#: includes/class-eosite-wcsp-probe.php:290
 msgid "Active Payment Gateways"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:265
+#: includes/class-eosite-wcsp-probe.php:298
 msgid "%d payment gateway(s) enabled and available."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:266
+#: includes/class-eosite-wcsp-probe.php:299
 msgid "No active payment gateways found — customers cannot complete checkout."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:291
+#: includes/class-eosite-wcsp-probe.php:324
 msgid "Action Scheduler Queue"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:299
+#: includes/class-eosite-wcsp-probe.php:332
 msgid "%1$d failed background actions (threshold: %2$d)."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:301
+#: includes/class-eosite-wcsp-probe.php:334
 msgid "%d failed background actions (within healthy limit)."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:318
+#: includes/class-eosite-wcsp-probe.php:356 includes/class-eosite-wcsp-probe.php:449
+msgid "Cache & Cookie Isolation"
+msgstr ""
+
+#: includes/class-eosite-wcsp-probe.php:361
+msgid "Cart and Store API URLs unavailable for cache isolation check."
+msgstr ""
+
+#: includes/class-eosite-wcsp-probe.php:472
 msgid "Cart Page"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:324
+#: includes/class-eosite-wcsp-probe.php:478
 msgid "Checkout Page"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:330
+#: includes/class-eosite-wcsp-probe.php:484
 msgid "WooCommerce Store API (/cart)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:454
+#: includes/class-eosite-wcsp-probe.php:612
 msgid "Webhook alert delivered."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:471
+#: includes/class-eosite-wcsp-probe.php:629
 msgid "Configure an alert email or Slack/Discord webhook URL first."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:484
+#: includes/class-eosite-wcsp-probe.php:642
 msgid "EOSITE StoreProbe Checkout Health"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:501
+#: includes/class-eosite-wcsp-probe.php:659
 msgid "StoreProbe has not run yet"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:504 includes/class-eosite-wcsp-probe.php:522
+#: includes/class-eosite-wcsp-probe.php:662 includes/class-eosite-wcsp-probe.php:680
 msgid "WooCommerce"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:507
+#: includes/class-eosite-wcsp-probe.php:665
 msgid "Run a synthetic checkout probe from Tools -> StoreProbe to establish your baseline."
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:516
+#: includes/class-eosite-wcsp-probe.php:674
 msgid "WooCommerce Checkout Health: %1$d/100 (%2$dms avg)"
 msgstr ""
 
-#: includes/class-eosite-wcsp-probe.php:525
-msgid "Synthetic checks cover Cart, Checkout, Store API JSON, Payment Gateways, and Action Scheduler."
+#: includes/class-eosite-wcsp-probe.php:683
+msgid "Synthetic checks cover Cart, Checkout, Store API JSON, Payment Gateways, Action Scheduler, and Cache/Cookie Isolation."
+msgstr ""
+
+#: includes/class-eosite-wcsp-rest.php:184
+msgid "Invalid JSON blueprint payload."
+msgstr ""
+
+#: includes/class-eosite-wcsp-rest.php:189
+msgid "Blueprint contains no recognizable settings."
 msgstr ""

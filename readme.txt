@@ -4,7 +4,7 @@ Tags: woocommerce, checkout monitor, uptime, store api, action scheduler
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.5.0
+Stable tag: 2.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,12 +26,14 @@ StoreProbe runs non-destructive 5-point synthetic storefront probes on a configu
 ### Key Capabilities
 
 * **WP-Admin Dashboard Checkout Health Widget (New in 2.5.0):** See your latest Checkout Health Score (`0–100`), average latency in milliseconds, pass/fail breakdown, and last probe timestamp directly on the WordPress Dashboard home screen (`EOSITE StoreProbe WC Health`).
-* **5-Point Synthetic Storefront Probe:** Runs read-only `wp_safe_remote_get()` checks covering:
+* **6-Point Synthetic Storefront Probe:** Runs read-only `wp_safe_remote_get()` checks covering:
   1. **Cart Endpoint Reachability** (HTTP status, latency, fatal-error scan).
   2. **Checkout Endpoint & DOM Integrity** (validates classic `woocommerce-checkout` form or Checkout Blocks markers plus fatal PHP error scanning).
   3. **Store API Cart JSON Schema** (dynamically calls `rest_url( 'wc/store/v1/cart' )` and validates `items` + `totals` keys cleanly on both pretty and plain permalinks).
   4. **Active Payment Gateways Check** (verifies at least one enabled gateway is ready to accept orders).
   5. **Action Scheduler Queue Health** (monitors `action_scheduler_failed` backlog inside `wp_actionscheduler_actions`).
+  6. **Cache & Cookie Isolation Check (New in 2.6.0):** Optional `check_cache_isolation` check inspecting `Cache-Control`, `Vary`, and public CDN cache `HIT` headers on Store API & Cart endpoints.
+* **Settings JSON Blueprint Export / Import (New in 2.6.0):** Export StoreProbe schedule, thresholds, and alert configs cleanly as JSON (with optional webhook secret masking) and import blueprints across staging/production stores while preserving existing secrets.
 * **Scheduled WP-Cron Monitoring:** Run automated background checks `hourly`, `twicedaily`, or `daily` directly from **Tools -> StoreProbe WC**.
 * **Smart Slack, Discord & Email Outage Alerts:** Automatically detects Discord (`discord.com/api/webhooks`) vs. Slack (`hooks.slack.com`) incoming webhook URLs to emit properly structured `content` or `text` JSON payloads, complete with a 1-click **Send Test Alert** button.
 * **30-Run Latency Sparkline & Site Health Integration:** Visualize checkout response time trends via an inline SVG sparkline, inspect historical probe logs, and surface store health inside **Tools -> Site Health**.
@@ -44,7 +46,7 @@ Run an immediate synthetic checkout probe from SSH or post-deploy pipelines:
 `wp eosite-wcsp run`
 `wp eosite-wcsp run --alert`
 
-Authenticated admin REST routes live under `eosite-wcsp/v1` (`/run-probe`, `/save-alerts`, `/test-alert`).
+Authenticated admin REST routes live under `eosite-wcsp/v1` (`/settings`, `/run`, `/test-alert`, `/export-settings`, `/import-settings`).
 
 == External services ==
 
@@ -96,6 +98,10 @@ Uninstalling cleanly unschedules `eosite_wcsp_cron_probe` and removes all `eosit
 
 == Changelog ==
 
+= 2.6.0 =
+* Added optional 6th synthetic probe check (**Cache & Cookie Isolation**) via `wp_safe_remote_get()` verifying non-cacheable `Cache-Control`, `Vary`, and absence of public CDN cache `HIT` headers on Cart and Store API endpoints.
+* Added Settings JSON Blueprint Export/Import (`GET /eosite-wcsp/v1/export-settings` & `POST /eosite-wcsp/v1/import-settings`) plus Studio UI with optional webhook URL masking and non-empty secret preservation.
+
 = 2.5.0 =
 * Added **EOSITE StoreProbe WC Health** WP-Admin Dashboard Widget (`wp_dashboard_setup`) showing live Checkout Health Score, average latency, and quick jump to the probe studio.
 * Expanded WordPress.org SEO documentation, WP-CLI automation reference, and FAQs; verified full WordPress 7.1 + PHP 8.3 Plugin Check compliance.
@@ -109,6 +115,9 @@ Uninstalling cleanly unschedules `eosite_wcsp_cron_probe` and removes all `eosit
 * Initial synthetic Cart/Checkout/Store API probe with HPOS compatibility and Site Health test.
 
 == Upgrade Notice ==
+
+= 2.6.0 =
+Adds optional 6th Cache & Cookie Isolation synthetic probe check plus JSON Settings Blueprint Export/Import with secret masking.
 
 = 2.5.0 =
 Adds the EOSITE StoreProbe WC Health WP-Admin Dashboard Widget for instant checkout monitoring right on your WordPress Dashboard plus full WordPress 7.1 compatibility.

@@ -39,7 +39,8 @@
 .eosite-wcsp-panel-head h2 { margin: 0; font-size: 16px; }
 .eosite-wcsp-form { display: grid; gap: 12px; }
 .eosite-wcsp-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; }
-.eosite-wcsp-form input[type="email"], .eosite-wcsp-form input[type="url"], .eosite-wcsp-form input[type="number"], .eosite-wcsp-form select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; width: 100%; box-sizing: border-box; }
+.eosite-wcsp-form input[type="email"], .eosite-wcsp-form input[type="url"], .eosite-wcsp-form input[type="number"], .eosite-wcsp-form select, .eosite-wcsp-form textarea { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; width: 100%; box-sizing: border-box; }
+.eosite-wcsp-blueprint-panel { margin-top: 14px; }
 .eosite-wcsp-inline-check { flex-direction: row !important; align-items: center; gap: 8px; }
 .eosite-wcsp-table-wrap { overflow-x: auto; max-width: 100%; }
 .eosite-wcsp-table { width: 100%; border-collapse: collapse; font-size: 13px; }

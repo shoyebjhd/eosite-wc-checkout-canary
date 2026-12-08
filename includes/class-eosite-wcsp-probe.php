@@ -15,18 +15,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Eosite_Wcsp_Probe {
 
 	/**
+	 * Sentinel used when masking webhook secrets in exported JSON blueprints.
+	 */
+	const MASKED_SECRET = '***MASKED***';
+
+	/**
 	 * Default configuration values.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public static function get_default_settings() {
 		return array(
-			'probe_schedule'     => 'daily',
-			'latency_warn_ms'    => 2500,
-			'alert_email'        => '',
-			'alert_webhook_url'  => '',
-			'alert_on_degraded'  => true,
-			'max_failed_actions' => 25,
+			'probe_schedule'        => 'daily',
+			'latency_warn_ms'       => 2500,
+			'alert_email'           => '',
+			'alert_webhook_url'     => '',
+			'alert_on_degraded'     => true,
+			'max_failed_actions'    => 25,
+			'check_cache_isolation' => true,
 		);
 	}
 
@@ -46,10 +52,11 @@ class Eosite_Wcsp_Probe {
 	/**
 	 * Sanitize incoming settings payload.
 	 *
-	 * @param array<string, mixed> $input Raw payload.
+	 * @param array<string, mixed>      $input    Raw payload.
+	 * @param array<string, mixed>|null $existing Optional existing settings used to preserve masked secrets.
 	 * @return array<string, mixed>
 	 */
-	public static function sanitize_settings( $input ) {
+	public static function sanitize_settings( $input, $existing = null ) {
 		$defaults = self::get_default_settings();
 		$in       = is_array( $input ) ? $input : array();
 		$out      = $defaults;
@@ -63,18 +70,44 @@ class Eosite_Wcsp_Probe {
 		$email              = isset( $in['alert_email'] ) ? sanitize_email( trim( (string) $in['alert_email'] ) ) : '';
 		$out['alert_email'] = is_email( $email ) ? $email : '';
 
-		$webhook_raw = isset( $in['alert_webhook_url'] ) ? esc_url_raw( trim( (string) $in['alert_webhook_url'] ) ) : '';
-		if ( '' !== $webhook_raw && wp_http_validate_url( $webhook_raw ) ) {
-			$out['alert_webhook_url'] = $webhook_raw;
+		$raw_hook_input = isset( $in['alert_webhook_url'] ) ? trim( (string) $in['alert_webhook_url'] ) : '';
+		if ( self::MASKED_SECRET === $raw_hook_input && is_array( $existing ) && ! empty( $existing['alert_webhook_url'] ) ) {
+			$out['alert_webhook_url'] = (string) $existing['alert_webhook_url'];
 		} else {
-			$out['alert_webhook_url'] = '';
+			$webhook_raw = esc_url_raw( $raw_hook_input );
+			if ( '' !== $webhook_raw && wp_http_validate_url( $webhook_raw ) ) {
+				$out['alert_webhook_url'] = $webhook_raw;
+			} else {
+				$out['alert_webhook_url'] = '';
+			}
 		}
 
-		$out['alert_on_degraded']  = ! empty( $in['alert_on_degraded'] );
-		$max_failed                = isset( $in['max_failed_actions'] ) ? absint( $in['max_failed_actions'] ) : 25;
-		$out['max_failed_actions'] = max( 1, min( 1000, $max_failed ) );
+		$out['alert_on_degraded']     = ! empty( $in['alert_on_degraded'] );
+		$max_failed                   = isset( $in['max_failed_actions'] ) ? absint( $in['max_failed_actions'] ) : 25;
+		$out['max_failed_actions']    = max( 1, min( 1000, $max_failed ) );
+		$out['check_cache_isolation'] = array_key_exists( 'check_cache_isolation', $in ) ? ! empty( $in['check_cache_isolation'] ) : true;
 
 		return $out;
+	}
+
+	/**
+	 * Build JSON-ready settings blueprint with optional webhook secret masking.
+	 *
+	 * @param bool $mask_secrets Whether to mask alert_webhook_url when non-empty.
+	 * @return array<string, mixed>
+	 */
+	public static function export_blueprint( $mask_secrets = true ) {
+		$cfg = self::get_settings();
+		if ( $mask_secrets && ! empty( $cfg['alert_webhook_url'] ) ) {
+			$cfg['alert_webhook_url'] = self::MASKED_SECRET;
+		}
+		return array(
+			'plugin'      => 'eosite-storeprobe-for-woocommerce',
+			'version'     => EOSITE_WCSP_VERSION,
+			'exported_at' => gmdate( 'c' ),
+			'masked'      => (bool) $mask_secrets,
+			'settings'    => $cfg,
+		);
 	}
 
 	/**
@@ -303,12 +336,133 @@ class Eosite_Wcsp_Probe {
 	}
 
 	/**
-	 * Execute the full 5-point WooCommerce synthetic probe and persist history.
+	 * 6th Synthetic Check: verify Cart & Store API endpoints enforce non-cacheable headers without public CDN HIT leaks,
+	 * and inspect Vary headers for cookie/currency isolation.
+	 *
+	 * @param string $cart_url  Cart page URL.
+	 * @param string $store_api Store API cart endpoint URL.
+	 * @return array<string, mixed>
+	 */
+	public static function check_cache_isolation( $cart_url = '', $store_api = '' ) {
+		$targets = array();
+		if ( '' !== $store_api ) {
+			$targets['Store API'] = $store_api;
+		}
+		if ( '' !== $cart_url ) {
+			$targets['Cart'] = $cart_url;
+		}
+		if ( empty( $targets ) ) {
+			return array(
+				'label'      => __( 'Cache & Cookie Isolation', 'eosite-storeprobe-for-woocommerce' ),
+				'url'        => 'wc://cache-isolation',
+				'status'     => 'warn',
+				'http_code'  => 0,
+				'latency_ms' => 0,
+				'message'    => __( 'Cart and Store API URLs unavailable for cache isolation check.', 'eosite-storeprobe-for-woocommerce' ),
+			);
+		}
+
+		$cdn_headers = array(
+			'cf-cache-status',
+			'x-cache',
+			'x-litespeed-cache',
+			'x-proxy-cache',
+			'x-varnish-cache',
+			'x-fastcgi-cache',
+			'x-sucuri-cache',
+		);
+
+		$start       = microtime( true );
+		$worst       = 'pass';
+		$last_code   = 200;
+		$notes       = array();
+		$primary_url = reset( $targets );
+
+		foreach ( $targets as $name => $target_url ) {
+			$resp = wp_safe_remote_get(
+				$target_url,
+				array(
+					'timeout'     => 8,
+					'redirection' => 2,
+					'headers'     => array(
+						'User-Agent' => 'EOSITE-StoreProbe-CacheCheck/' . EOSITE_WCSP_VERSION,
+					),
+				)
+			);
+
+			if ( is_wp_error( $resp ) ) {
+				if ( 'pass' === $worst ) {
+					$worst = 'warn';
+				}
+				$notes[] = sprintf( '%s: %s', $name, $resp->get_error_message() );
+				continue;
+			}
+
+			$last_code     = (int) wp_remote_retrieve_response_code( $resp );
+			$raw_headers   = function_exists( 'wp_remote_retrieve_headers' ) ? (array) wp_remote_retrieve_headers( $resp ) : ( is_array( $resp['headers'] ?? null ) ? $resp['headers'] : array() );
+			$hdr_lower     = array_change_key_case( $raw_headers, CASE_LOWER );
+			$get_hdr       = static function ( $k ) use ( $resp, $hdr_lower ) {
+				if ( function_exists( 'wp_remote_retrieve_header' ) ) {
+					return (string) wp_remote_retrieve_header( $resp, $k );
+				}
+				return isset( $hdr_lower[ strtolower( $k ) ] ) ? (string) $hdr_lower[ strtolower( $k ) ] : '';
+			};
+			$cache_control = strtolower( $get_hdr( 'cache-control' ) );
+			$vary          = $get_hdr( 'vary' );
+			$hit_header    = '';
+
+			foreach ( $cdn_headers as $hdr ) {
+				$val = $get_hdr( $hdr );
+				if ( '' !== $val && false !== stripos( $val, 'hit' ) ) {
+					$hit_header = $hdr . ': ' . $val;
+					break;
+				}
+			}
+
+			$is_non_cacheable = ( false !== strpos( $cache_control, 'no-store' ) )
+				|| ( false !== strpos( $cache_control, 'no-cache' ) )
+				|| ( false !== strpos( $cache_control, 'private' ) );
+			$has_public_ttl   = ( false !== strpos( $cache_control, 'public' ) )
+				|| ( 1 === preg_match( '/(?:s-maxage|max-age)=([1-9][0-9]*)/', $cache_control ) && ! $is_non_cacheable );
+
+			if ( '' !== $hit_header ) {
+				$worst   = 'fail';
+				$notes[] = sprintf( '%s public CDN cache HIT (%s)', $name, $hit_header );
+			} elseif ( $has_public_ttl || ! $is_non_cacheable ) {
+				if ( 'pass' === $worst ) {
+					$worst = 'warn';
+				}
+				$notes[] = sprintf(
+					'%s Cache-Control "%s" lacks no-store/private',
+					$name,
+					'' !== $cache_control ? $cache_control : 'missing'
+				);
+			} else {
+				$vary_note = '' !== $vary ? sprintf( ', Vary: %s', $vary ) : '';
+				$notes[]   = sprintf( '%s isolated (%s%s)', $name, $cache_control, $vary_note );
+			}
+		}
+
+		$ms = (int) round( ( microtime( true ) - $start ) * 1000 );
+
+		return array(
+			'label'      => __( 'Cache & Cookie Isolation', 'eosite-storeprobe-for-woocommerce' ),
+			'url'        => (string) $primary_url,
+			'status'     => $worst,
+			'http_code'  => $last_code,
+			'latency_ms' => $ms,
+			'message'    => implode( ' | ', $notes ),
+		);
+	}
+
+	/**
+	 * Execute the synthetic WooCommerce storefront probe (5 core checks + optional 6th cache isolation check) and persist history.
 	 *
 	 * @param bool $dispatch_alerts Whether to send Slack/Discord/email alerts on degraded or failed results.
 	 * @return array<string, mixed>
 	 */
 	public static function run_probe( $dispatch_alerts = false ) {
+		$cfg          = self::get_settings();
 		$cart_url     = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'cart' ) : home_url( '/cart/' );
 		$checkout_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'checkout' ) : home_url( '/checkout/' );
 		$store_api    = rest_url( 'wc/store/v1/cart' );
@@ -335,6 +489,10 @@ class Eosite_Wcsp_Probe {
 			self::check_payment_gateways(),
 			self::check_action_scheduler(),
 		);
+
+		if ( ! empty( $cfg['check_cache_isolation'] ) ) {
+			$checks[] = self::check_cache_isolation( $cart_url, $store_api );
+		}
 
 		$score      = 100;
 		$has_fail   = false;
@@ -522,7 +680,7 @@ class Eosite_Wcsp_Probe {
 				'label' => __( 'WooCommerce', 'eosite-storeprobe-for-woocommerce' ),
 				'color' => 'good' === $status ? 'green' : ( 'recommended' === $status ? 'orange' : 'red' ),
 			),
-			'description' => '<p>' . esc_html__( 'Synthetic checks cover Cart, Checkout, Store API JSON, Payment Gateways, and Action Scheduler.', 'eosite-storeprobe-for-woocommerce' ) . '</p>',
+			'description' => '<p>' . esc_html__( 'Synthetic checks cover Cart, Checkout, Store API JSON, Payment Gateways, Action Scheduler, and Cache/Cookie Isolation.', 'eosite-storeprobe-for-woocommerce' ) . '</p>',
 			'test'        => 'eosite_wcsp_checkout_health',
 		);
 	}

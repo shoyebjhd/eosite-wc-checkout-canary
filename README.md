@@ -3,20 +3,21 @@
 ![WordPress 6.2–7.1](https://img.shields.io/badge/WordPress-6.2%E2%80%937.1-21759b?style=flat-square)
 ![PHP 7.4–8.3](https://img.shields.io/badge/PHP-7.4%E2%80%938.3-777bb4?style=flat-square)
 ![License GPLv2+](https://img.shields.io/badge/License-GPLv2%2B-10b981?style=flat-square)
-![Release v2.5.0](https://img.shields.io/badge/Release-v2.5.0-6366f1?style=flat-square)
+![Release v2.6.0](https://img.shields.io/badge/Release-v2.6.0-6366f1?style=flat-square)
 
-Synthetic WooCommerce Cart, Checkout, Store API JSON, Payment Gateway & Action Scheduler health monitor with Dashboard widget & Slack/Discord alerts.
+6-point synthetic WooCommerce health monitor validating Cart, Checkout Blocks, Store API, Gateways, Action Scheduler & CDN cache isolation.
 
-- **Direct WordPress Install ZIP (v2.5.0):** [eosite-storeprobe-for-woocommerce.zip](https://github.com/shoyebjhd/eosite-wc-checkout-canary/releases/latest/download/eosite-storeprobe-for-woocommerce.zip)
+- **Direct WordPress Install ZIP (v2.6.0):** [eosite-storeprobe-for-woocommerce.zip](https://github.com/shoyebjhd/eosite-wc-checkout-canary/releases/latest/download/eosite-storeprobe-for-woocommerce.zip)
+- **Try Live in Browser (WordPress Playground):** [Launch Interactive Demo](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/shoyebjhd/eosite-wc-checkout-canary/main/.wordpress-org/blueprints/blueprint.json)
 - **EOSITE Open-Source Hub & Companion Tools:** [https://eosite.com/open-source/#eosite-storeprobe-for-woocommerce](https://eosite.com/open-source/#eosite-storeprobe-for-woocommerce)
 - **Plugin Slug / Text Domain:** `eosite-storeprobe-for-woocommerce`
 - **Author:** [Abdullah Al Shoyeb](https://eosite.com/about/) (`@abdullahalshoyeb` / `@shoyebjhd`)
 
-## Highlights in v2.5.0
+## Highlights in v2.6.0
 
-- New in v2.5.0: **EOSITE StoreProbe WC Health** WP-Admin Dashboard Widget displaying live checkout health score and latency
-- 5-point synthetic storefront probe (Cart, Classic/Blocks Checkout, dynamic `rest_url('wc/store/v1/cart')` JSON validation, Payment Gateways, Action Scheduler failed jobs)
-- Scheduled WP-Cron cadence, 30-run latency sparkline, dual Slack/Discord + email alerts, HPOS/Blocks compatibility, and WP-CLI (`wp eosite-wcsp run --alert`)
+- New in v2.6.0: **6th Synthetic Probe Check — Cart & Checkout Cache/Cookie Isolation** verifying private `no-store` headers and absence of CDN HITs + **JSON Blueprint Export/Import**
+- 6-point synthetic storefront probe (Cart, Classic/Blocks Checkout, Store API JSON, Payment Gateways, Action Scheduler, Cache Isolation)
+- **EOSITE StoreProbe WC Health** Dashboard Widget, scheduled WP-Cron cadence, latency sparkline, Site Health test, and Slack/Discord/email alerts
 - WordPress 7.1 + PHP 8.3 verified: 0 PCP errors, 0 warnings
 
 ## Quick Installation

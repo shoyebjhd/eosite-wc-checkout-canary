@@ -3,7 +3,7 @@
  * Plugin Name:       EOSITE StoreProbe Monitor for WooCommerce
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Synthetic WooCommerce Cart, Checkout, Store API JSON, Payment Gateway, and Action Scheduler health monitor with scheduled WP-Cron probes, latency sparkline, Site Health integration, and Slack, Discord & email outage alerts.
- * Version:           2.5.0
+ * Version:           2.6.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_WCSP_VERSION', '2.5.0' );
+define( 'EOSITE_WCSP_VERSION', '2.6.0' );
 define( 'EOSITE_WCSP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'EOSITE_WCSP_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_WCSP_BASENAME', plugin_basename( __FILE__ ) );

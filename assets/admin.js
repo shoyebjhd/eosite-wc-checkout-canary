@@ -18,15 +18,19 @@
 		}, 2800);
 	}
 
-	function api(endpoint, payload) {
-		return window.fetch(cfg.restUrl + endpoint, {
-			method: 'POST',
+	function api(endpoint, payload, method) {
+		var reqMethod = method || 'POST';
+		var opts = {
+			method: reqMethod,
 			headers: {
-				'Content-Type': 'application/json',
 				'X-WP-Nonce': cfg.nonce
-			},
-			body: JSON.stringify(payload || {})
-		}).then(function (r) {
+			}
+		};
+		if (reqMethod !== 'GET') {
+			opts.headers['Content-Type'] = 'application/json';
+			opts.body = JSON.stringify(payload || {});
+		}
+		return window.fetch(cfg.restUrl + endpoint, opts).then(function (r) {
 			if (!r.ok) {
 				throw new Error('HTTP ' + r.status);
 			}
@@ -128,12 +132,34 @@
 		});
 	}
 
+	function applySettingsToForm(s) {
+		if (!s) {
+			return;
+		}
+		var sched = document.getElementById('eosite-wcsp-schedule');
+		var lat = document.getElementById('eosite-wcsp-latency-warn');
+		var maxF = document.getElementById('eosite-wcsp-max-failed');
+		var cacheIso = document.getElementById('eosite-wcsp-cache-isolation');
+		var email = document.getElementById('eosite-wcsp-email');
+		var hook = document.getElementById('eosite-wcsp-webhook');
+		var deg = document.getElementById('eosite-wcsp-alert-degraded');
+
+		if (sched && s.probe_schedule) { sched.value = s.probe_schedule; }
+		if (lat && typeof s.latency_warn_ms !== 'undefined') { lat.value = String(s.latency_warn_ms); }
+		if (maxF && typeof s.max_failed_actions !== 'undefined') { maxF.value = String(s.max_failed_actions); }
+		if (cacheIso && typeof s.check_cache_isolation !== 'undefined') { cacheIso.checked = !!s.check_cache_isolation; }
+		if (email && typeof s.alert_email !== 'undefined') { email.value = String(s.alert_email || ''); }
+		if (hook && typeof s.alert_webhook_url !== 'undefined') { hook.value = String(s.alert_webhook_url || ''); }
+		if (deg && typeof s.alert_on_degraded !== 'undefined') { deg.checked = !!s.alert_on_degraded; }
+	}
+
 	var saveBtn = document.getElementById('eosite-wcsp-save-btn');
 	if (saveBtn) {
 		saveBtn.addEventListener('click', function () {
 			var sched = document.getElementById('eosite-wcsp-schedule');
 			var lat = document.getElementById('eosite-wcsp-latency-warn');
 			var maxF = document.getElementById('eosite-wcsp-max-failed');
+			var cacheIso = document.getElementById('eosite-wcsp-cache-isolation');
 			var email = document.getElementById('eosite-wcsp-email');
 			var hook = document.getElementById('eosite-wcsp-webhook');
 			var deg = document.getElementById('eosite-wcsp-alert-degraded');
@@ -142,11 +168,76 @@
 				probe_schedule: sched ? sched.value : 'daily',
 				latency_warn_ms: lat ? parseInt(lat.value, 10) : 2500,
 				max_failed_actions: maxF ? parseInt(maxF.value, 10) : 25,
+				check_cache_isolation: cacheIso ? !!cacheIso.checked : true,
 				alert_email: email ? email.value.trim() : '',
 				alert_webhook_url: hook ? hook.value.trim() : '',
 				alert_on_degraded: deg ? !!deg.checked : true
 			}).then(function () {
 				showToast(cfg.i18n.saved);
+			}).catch(function () {
+				showToast(cfg.i18n.error);
+			});
+		});
+	}
+
+	var exportBtn = document.getElementById('eosite-wcsp-export-btn');
+	if (exportBtn) {
+		exportBtn.addEventListener('click', function () {
+			var maskEl = document.getElementById('eosite-wcsp-mask-export');
+			var mask = maskEl ? (maskEl.checked ? '1' : '0') : '1';
+			api('export-settings?mask=' + mask, null, 'GET').then(function (data) {
+				var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+				var url = window.URL.createObjectURL(blob);
+				var a = document.createElement('a');
+				a.href = url;
+				a.download = 'storeprobe-blueprint-' + new Date().toISOString().slice(0, 10) + '.json';
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				window.URL.revokeObjectURL(url);
+				showToast(cfg.i18n.exported);
+			}).catch(function () {
+				showToast(cfg.i18n.error);
+			});
+		});
+	}
+
+	var importFile = document.getElementById('eosite-wcsp-import-file');
+	var importArea = document.getElementById('eosite-wcsp-import-json');
+	if (importFile && importArea) {
+		importFile.addEventListener('change', function () {
+			var f = importFile.files && importFile.files[0];
+			if (!f) {
+				return;
+			}
+			var reader = new FileReader();
+			reader.onload = function (ev) {
+				importArea.value = String((ev && ev.target && ev.target.result) || '');
+			};
+			reader.readAsText(f);
+		});
+	}
+
+	var importBtn = document.getElementById('eosite-wcsp-import-btn');
+	if (importBtn) {
+		importBtn.addEventListener('click', function () {
+			var raw = importArea ? importArea.value.trim() : '';
+			if (!raw) {
+				showToast(cfg.i18n.invalidJson);
+				return;
+			}
+			var parsed;
+			try {
+				parsed = JSON.parse(raw);
+			} catch (e) {
+				showToast(cfg.i18n.invalidJson);
+				return;
+			}
+			api('import-settings', parsed, 'POST').then(function (res) {
+				if (res && res.settings) {
+					applySettingsToForm(res.settings);
+				}
+				showToast(cfg.i18n.imported);
 			}).catch(function () {
 				showToast(cfg.i18n.error);
 			});

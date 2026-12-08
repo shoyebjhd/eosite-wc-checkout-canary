@@ -100,11 +100,14 @@ class Eosite_Wcsp_Admin {
 				'restUrl' => esc_url_raw( rest_url( 'eosite-wcsp/v1/' ) ),
 				'nonce'   => wp_create_nonce( 'wp_rest' ),
 				'i18n'    => array(
-					'running'   => __( 'Running 5-point WooCommerce synthetic probe...', 'eosite-storeprobe-for-woocommerce' ),
-					'done'      => __( 'Synthetic probe complete.', 'eosite-storeprobe-for-woocommerce' ),
-					'saved'     => __( 'Schedule & alert settings saved.', 'eosite-storeprobe-for-woocommerce' ),
-					'alertSent' => __( 'Test alert dispatched.', 'eosite-storeprobe-for-woocommerce' ),
-					'error'     => __( 'Request failed. Please retry.', 'eosite-storeprobe-for-woocommerce' ),
+					'running'      => __( 'Running synthetic WooCommerce probe...', 'eosite-storeprobe-for-woocommerce' ),
+					'done'         => __( 'Synthetic probe complete.', 'eosite-storeprobe-for-woocommerce' ),
+					'saved'        => __( 'Schedule & alert settings saved.', 'eosite-storeprobe-for-woocommerce' ),
+					'alertSent'    => __( 'Test alert dispatched.', 'eosite-storeprobe-for-woocommerce' ),
+					'exported'     => __( 'Settings blueprint exported as JSON.', 'eosite-storeprobe-for-woocommerce' ),
+					'imported'     => __( 'Settings blueprint imported & applied.', 'eosite-storeprobe-for-woocommerce' ),
+					'invalidJson'  => __( 'Please provide valid StoreProbe blueprint JSON.', 'eosite-storeprobe-for-woocommerce' ),
+					'error'        => __( 'Request failed. Please retry.', 'eosite-storeprobe-for-woocommerce' ),
 				),
 			)
 		);
@@ -176,7 +179,7 @@ class Eosite_Wcsp_Admin {
 					<span class="eosite-wcsp-step-num">1</span>
 					<div>
 						<strong><?php esc_html_e( 'Run Baseline Synthetic Probe', 'eosite-storeprobe-for-woocommerce' ); ?></strong>
-						<span><?php esc_html_e( 'Validates Cart, Checkout, Store API JSON, Gateways & Action Scheduler.', 'eosite-storeprobe-for-woocommerce' ); ?></span>
+						<span><?php esc_html_e( 'Validates Cart, Checkout, Store API JSON, Gateways, Action Scheduler & Cache Isolation.', 'eosite-storeprobe-for-woocommerce' ); ?></span>
 					</div>
 				</div>
 				<div class="eosite-wcsp-step <?php echo 'off' !== $cfg['probe_schedule'] ? 'is-done' : ''; ?>">
@@ -239,7 +242,7 @@ class Eosite_Wcsp_Admin {
 			</div>
 
 			<div class="eosite-wcsp-tabs" role="tablist">
-				<button type="button" class="eosite-wcsp-tab is-active" data-tab="live" role="tab" aria-selected="true"><?php esc_html_e( 'Live 5-Point Probe', 'eosite-storeprobe-for-woocommerce' ); ?></button>
+				<button type="button" class="eosite-wcsp-tab is-active" data-tab="live" role="tab" aria-selected="true"><?php esc_html_e( 'Live 6-Point Probe', 'eosite-storeprobe-for-woocommerce' ); ?></button>
 				<button type="button" class="eosite-wcsp-tab" data-tab="alerts" role="tab" aria-selected="false"><?php esc_html_e( 'Schedule & Alerts', 'eosite-storeprobe-for-woocommerce' ); ?></button>
 				<button type="button" class="eosite-wcsp-tab" data-tab="history" role="tab" aria-selected="false"><?php esc_html_e( 'Latency Trend & History', 'eosite-storeprobe-for-woocommerce' ); ?></button>
 			</div>
@@ -308,6 +311,10 @@ class Eosite_Wcsp_Admin {
 								<span><?php esc_html_e( 'Action Scheduler Failed Jobs Alert Threshold', 'eosite-storeprobe-for-woocommerce' ); ?></span>
 								<input type="number" id="eosite-wcsp-max-failed" min="1" max="1000" value="<?php echo absint( $cfg['max_failed_actions'] ); ?>">
 							</label>
+							<label class="eosite-wcsp-inline-check">
+								<input type="checkbox" id="eosite-wcsp-cache-isolation" <?php checked( ! empty( $cfg['check_cache_isolation'] ) ); ?>>
+								<span><?php esc_html_e( 'Enable 6th probe check: Cache/Cookie Isolation & Currency Vary on Cart/Store API', 'eosite-storeprobe-for-woocommerce' ); ?></span>
+							</label>
 						</div>
 					</div>
 
@@ -329,6 +336,33 @@ class Eosite_Wcsp_Admin {
 								<span><?php esc_html_e( 'Send alerts on WARN (slow latency / backlog) in addition to FAIL', 'eosite-storeprobe-for-woocommerce' ); ?></span>
 							</label>
 							<button type="button" class="eosite-wcsp-btn eosite-wcsp-btn-primary" id="eosite-wcsp-save-btn"><?php esc_html_e( 'Save Schedule & Alert Settings', 'eosite-storeprobe-for-woocommerce' ); ?></button>
+						</div>
+					</div>
+				</div>
+
+				<div class="eosite-wcsp-panel eosite-wcsp-blueprint-panel">
+					<div class="eosite-wcsp-panel-head">
+						<h2><?php esc_html_e( 'Settings Blueprint (JSON Export / Import)', 'eosite-storeprobe-for-woocommerce' ); ?></h2>
+					</div>
+					<div class="eosite-wcsp-two-col">
+						<div class="eosite-wcsp-form">
+							<label class="eosite-wcsp-inline-check">
+								<input type="checkbox" id="eosite-wcsp-mask-export" checked="checked">
+								<span><?php esc_html_e( 'Mask Slack/Discord webhook URL on export (preserves existing secret on re-import)', 'eosite-storeprobe-for-woocommerce' ); ?></span>
+							</label>
+							<div>
+								<button type="button" class="eosite-wcsp-btn eosite-wcsp-btn-primary" id="eosite-wcsp-export-btn"><?php esc_html_e( 'Export Blueprint JSON', 'eosite-storeprobe-for-woocommerce' ); ?></button>
+							</div>
+						</div>
+						<div class="eosite-wcsp-form">
+							<label>
+								<span><?php esc_html_e( 'Load Blueprint JSON File or Paste JSON Below', 'eosite-storeprobe-for-woocommerce' ); ?></span>
+								<input type="file" id="eosite-wcsp-import-file" accept=".json,application/json">
+							</label>
+							<textarea rows="4" id="eosite-wcsp-import-json" placeholder='{"settings":{"probe_schedule":"hourly","check_cache_isolation":true}}'></textarea>
+							<div>
+								<button type="button" class="eosite-wcsp-btn eosite-wcsp-btn-primary" id="eosite-wcsp-import-btn"><?php esc_html_e( 'Import Blueprint JSON', 'eosite-storeprobe-for-woocommerce' ); ?></button>
+							</div>
 						</div>
 					</div>
 				</div>
