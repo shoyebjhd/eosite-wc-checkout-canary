@@ -1,44 +1,114 @@
-=== Checkout Canary for WooCommerce ===
+=== EOSITE StoreProbe Monitor for WooCommerce ===
 Contributors: abdullahalshoyeb
-Tags: woocommerce, checkout monitor, uptime monitor, store health, hpos
+Tags: woocommerce, checkout monitor, uptime, store api, action scheduler
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.3.1
+Stable tag: 2.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Post-update WooCommerce checkout uptime guardian: probes Storefront, Cart, Checkout, Store API & Action Scheduler failed jobs with instant alerts.
+Synthetic WooCommerce Cart, Checkout, Store API JSON, Payment Gateway & Action Scheduler health monitor with Dashboard widget & Slack/Discord alerts.
 
 == Description ==
 
-**Checkout Canary for WooCommerce** guards store revenue right after plugin or theme updates by executing synthetic multi-vector probes across your Storefront, Cart, Checkout, Store API (`/wc/store/v1/cart`), active Payment Gateways, Action Scheduler failed job queue, and PHP fatal error logs.
+**EOSITE StoreProbe Monitor for WooCommerce** catches silent e-commerce checkout regressions before shoppers abandon carts. Standard HTTP uptime pingers only check whether your homepage returns `200 OK`—completely missing broken WooCommerce Checkout pages, Store API JSON errors, misconfigured payment gateways, or stalled Action Scheduler queues.
 
-### Key Features
+StoreProbe runs non-destructive 5-point synthetic storefront probes on a configurable WP-Cron schedule, displays your real-time checkout health score on the WP-Admin Dashboard, tracks response latency across 30 runs, and dispatches instant outage notifications to **Slack**, **Discord**, or **Email**.
 
-* **Automatic Post-Update Canary Sweeps:** Schedules a non-blocking verification sweep seconds after any plugin or theme update.
-* **Latency Waterfall & Last-20 Timeline Dots:** Visualizes response timing in milliseconds per checkout vector alongside an instant uptime percentage gauge.
-* **Action Scheduler Failed Queue Visibility:** Surfaces stuck or failed WooCommerce Action Scheduler jobs cleanly in the Studio KPI deck.
-* **HPOS & Blocks Compatible Alerts:** Dispatches instant failure notifications via Email, Slack, or Discord webhooks with a 1-click **Send Test Alert** check.
+### Ideal Use Cases
+
+* **High-Volume WooCommerce Stores:** Verify automatically every hour that shoppers can render Cart and Checkout (both Classic shortcodes and WooCommerce Checkout Blocks) without PHP fatal errors or missing checkout containers.
+* **Post-Update & Deployment Verification:** Run a 1-click probe (or `wp eosite-wcsp run --alert` from CI/CD) immediately after updating WooCommerce, payment gateway extensions, or caching rules.
+* **Agency Retainer Care Plans:** Monitor multiple WooCommerce client storefronts with instant Slack or Discord incident alerts and live Site Health status reporting.
+* **Action Scheduler Reliability:** Catch failed background order, subscription renewal, or webhook jobs accumulating inside Action Scheduler before they impact fulfillment.
+
+### Key Capabilities
+
+* **WP-Admin Dashboard Checkout Health Widget (New in 2.5.0):** See your latest Checkout Health Score (`0–100`), average latency in milliseconds, pass/fail breakdown, and last probe timestamp directly on the WordPress Dashboard home screen (`EOSITE StoreProbe WC Health`).
+* **5-Point Synthetic Storefront Probe:** Runs read-only `wp_safe_remote_get()` checks covering:
+  1. **Cart Endpoint Reachability** (HTTP status, latency, fatal-error scan).
+  2. **Checkout Endpoint & DOM Integrity** (validates classic `woocommerce-checkout` form or Checkout Blocks markers plus fatal PHP error scanning).
+  3. **Store API Cart JSON Schema** (dynamically calls `rest_url( 'wc/store/v1/cart' )` and validates `items` + `totals` keys cleanly on both pretty and plain permalinks).
+  4. **Active Payment Gateways Check** (verifies at least one enabled gateway is ready to accept orders).
+  5. **Action Scheduler Queue Health** (monitors `action_scheduler_failed` backlog inside `wp_actionscheduler_actions`).
+* **Scheduled WP-Cron Monitoring:** Run automated background checks `hourly`, `twicedaily`, or `daily` directly from **Tools -> StoreProbe WC**.
+* **Smart Slack, Discord & Email Outage Alerts:** Automatically detects Discord (`discord.com/api/webhooks`) vs. Slack (`hooks.slack.com`) incoming webhook URLs to emit properly structured `content` or `text` JSON payloads, complete with a 1-click **Send Test Alert** button.
+* **30-Run Latency Sparkline & Site Health Integration:** Visualize checkout response time trends via an inline SVG sparkline, inspect historical probe logs, and surface store health inside **Tools -> Site Health**.
+* **HPOS & Cart/Checkout Blocks Compatible + WP-CLI:** Declares full WooCommerce High-Performance Order Storage (`custom_order_tables`) and `cart_checkout_blocks` compatibility, uses WordPress `Requires Plugins: woocommerce`, and includes WP-CLI commands.
+
+### WP-CLI & REST API Reference
+
+Run an immediate synthetic checkout probe from SSH or post-deploy pipelines:
+
+`wp eosite-wcsp run`
+`wp eosite-wcsp run --alert`
+
+Authenticated admin REST routes live under `eosite-wcsp/v1` (`/run-probe`, `/save-alerts`, `/test-alert`).
+
+== External services ==
+
+By default, StoreProbe only queries your own site URLs (`Cart`, `Checkout`, and `wc/store/v1/cart`). It transmits data to an external service **only if** an administrator explicitly enters an optional Slack, Discord, or custom Incoming Webhook URL in **Tools -> StoreProbe WC -> Schedule & Alerts**.
+
+* **What data is sent:** Store hostname, overall health score (0–100), average latency in ms, and failing check names/HTTP status codes. No customer PII, order details, or payment information is ever transmitted.
+* **When data is sent:** When a scheduled probe fails/degrades, or when you click **Send Test Alert**.
+* **Service provider policies:** [Slack Privacy Policy](https://slack.com/trust/privacy/privacy-policy) / [Slack Terms](https://slack.com/terms-of-service) and [Discord Privacy Policy](https://discord.com/privacy) / [Discord Terms](https://discord.com/terms).
 
 == Installation ==
 
-1. Upload `checkout-canary-for-woocommerce.zip` via **Plugins -> Add New -> Upload Plugin** and activate.
-2. Open **Tools -> Checkout Canary** to run a live probe or test alert dispatch.
+1. Ensure **WooCommerce** is installed and active.
+2. Upload the `eosite-storeprobe-for-woocommerce` folder to `/wp-content/plugins/` or install the ZIP via **Plugins -> Add New -> Upload Plugin**.
+3. Activate and open **Tools -> StoreProbe WC**.
+4. Click **Run Synthetic Probe Now** to baseline your store, configure your WP-Cron schedule (`hourly`, `twicedaily`, or `daily`), and optionally add a Slack, Discord, or email alert destination.
+
+== Frequently Asked Questions ==
+
+= Does StoreProbe place fake orders, send customer emails, or charge credit cards? =
+No. Every probe is 100% read-only: non-destructive HTTP GET checks against your public Cart, Checkout, and Store API Cart endpoints paired with local PHP checks for enabled payment gateways and Action Scheduler failed jobs.
+
+= Does StoreProbe work with WooCommerce HPOS and Cart/Checkout Blocks? =
+Yes. StoreProbe declares full compatibility with `custom_order_tables` (HPOS) and `cart_checkout_blocks`, and explicitly validates both classic `[woocommerce_checkout]` templates and Gutenberg Checkout Block DOM markers.
+
+= Does it work on WordPress sites using plain permalinks or installed in a subdirectory? =
+Yes. Store API Cart checks resolve dynamically via WordPress core `rest_url( 'wc/store/v1/cart' )` rather than hardcoding `/wp-json/`.
+
+= How do Slack and Discord webhook payloads work? =
+Simply paste either a Slack Incoming Webhook URL or a Discord Webhook URL into the **Slack / Discord Webhook URL** field. StoreProbe detects the host automatically and dispatches `{"content": "..."}` for Discord or `{"text": "..."}` for Slack via `wp_safe_remote_post()`.
+
+= Does StoreProbe load any CSS or JavaScript on my storefront? =
+Never. All Studio CSS and JS assets enqueue strictly on `tools_page_eosite-storeprobe-for-woocommerce` inside WP-Admin, adding zero frontend weight.
+
+= Who can view the EOSITE StoreProbe WC Health Dashboard widget? =
+Only store administrators with `manage_options` capability see the dashboard widget and can execute probes or modify alert settings.
+
+= Can I trigger probes from GitHub Actions or deployment scripts? =
+Yes. Execute `wp eosite-wcsp run --alert` via WP-CLI right after deploying theme, plugin, or WooCommerce updates to verify checkout integrity automatically.
+
+= What happens when I uninstall StoreProbe? =
+Uninstalling cleanly unschedules `eosite_wcsp_cron_probe` and removes all `eosite_wcsp_*` database options.
+
+== Screenshots ==
+
+1. EOSITE StoreProbe Studio dashboard with Checkout Health score ring, average latency KPI, and 5-point subsystem check table.
+2. WP-Cron probe schedule settings and Slack, Discord & email outage alert configuration.
+3. 30-run checkout latency sparkline and historical audit log.
+4. Site Health integration reporting WooCommerce Checkout Health score and average response latency.
 
 == Changelog ==
 
-= 2.3.1 =
-* Enforced wp_safe_remote_post with wp_http_validate_url on Slack alert webhooks and added i18n translator comments.
+= 2.5.0 =
+* Added **EOSITE StoreProbe WC Health** WP-Admin Dashboard Widget (`wp_dashboard_setup`) showing live Checkout Health Score, average latency, and quick jump to the probe studio.
+* Expanded WordPress.org SEO documentation, WP-CLI automation reference, and FAQs; verified full WordPress 7.1 + PHP 8.3 Plugin Check compliance.
+
+= 2.4.0 =
+* Re-architected as modular **EOSITE StoreProbe Monitor for WooCommerce** (`eosite-storeprobe-for-woocommerce`) with unified `eosite_wcsp_` prefixing, `Requires Plugins: woocommerce` header, and REST API (`eosite-wcsp/v1`).
+* Wired live WP-Cron scheduling (`hourly`, `twicedaily`, `daily`, `off`) with UI controls, replaced hardcoded `/wp-json/` URLs with `rest_url( 'wc/store/v1/cart' )`, added Store API JSON schema validation, Action Scheduler failed job checks, and dual Slack (`text`) / Discord (`content`) webhook support.
+* Migrated all outbound HTTP calls to `wp_safe_remote_get()` and `wp_safe_remote_post()` with `wp_http_validate_url()`.
 
 = 2.3.0 =
-* Added Mean & P95 checkout probe latency calculations in the Studio KPI summary.
+* Initial synthetic Cart/Checkout/Store API probe with HPOS compatibility and Site Health test.
 
-= 2.2.0 =
-* Added WP-Admin mobile & tablet responsiveness (`<= 782px`) across KPI cards, probe waterfall rows, and alert tables.
+== Upgrade Notice ==
 
-= 2.1.0 =
-* Added failed WooCommerce Action Scheduler job counter in Checkout Canary Studio KPI deck.
-
-= 2.0.0 =
-* Visual Studio dashboard with SVG Uptime Ring, Last-20 Run timeline strip, latency waterfall bars, and 1-click Test Alert dispatch.
+= 2.5.0 =
+Adds the EOSITE StoreProbe WC Health WP-Admin Dashboard Widget for instant checkout monitoring right on your WordPress Dashboard plus full WordPress 7.1 compatibility.
