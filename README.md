@@ -1,5 +1,6 @@
 # EOSITE StoreProbe Monitor for WooCommerce
 
+[![Plugin CI](https://github.com/shoyebjhd/eosite-wc-checkout-canary/actions/workflows/ci.yml/badge.svg)](https://github.com/shoyebjhd/eosite-wc-checkout-canary/actions/workflows/ci.yml)
 ![WordPress 6.2–7.1](https://img.shields.io/badge/WordPress-6.2%E2%80%937.1-21759b?style=flat-square)
 ![PHP 7.4–8.3](https://img.shields.io/badge/PHP-7.4%E2%80%938.3-777bb4?style=flat-square)
 ![License GPLv2+](https://img.shields.io/badge/License-GPLv2%2B-10b981?style=flat-square)
@@ -15,9 +16,9 @@
 
 ## Highlights in v2.6.0
 
-- New in v2.6.0: **6th Synthetic Probe Check — Cart & Checkout Cache/Cookie Isolation** verifying private `no-store` headers and absence of CDN HITs + **JSON Blueprint Export/Import**
-- 6-point synthetic storefront probe (Cart, Classic/Blocks Checkout, Store API JSON, Payment Gateways, Action Scheduler, Cache Isolation)
-- **EOSITE StoreProbe WC Health** Dashboard Widget, scheduled WP-Cron cadence, latency sparkline, Site Health test, and Slack/Discord/email alerts
+- 6-point synthetic storefront probe including Cart & Store API Cache/Cookie Isolation check + JSON Blueprint Export/Import
+- WP Dashboard Health Widget, scheduled WP-Cron cadence, latency sparkline, Site Health test, and Slack/Discord/email alerts
+- GitHub Actions PHP 7.4–8.3 CI + CORS-safe WordPress Playground (`git:directory`) live demo blueprint
 - WordPress 7.1 + PHP 8.3 verified: 0 PCP errors, 0 warnings
 
 ## Quick Installation
